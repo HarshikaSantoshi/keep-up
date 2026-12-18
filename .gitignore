@@ -1,0 +1,11 @@
+# secrets
+.env
+.env.local
+
+# deploy artifacts
+.vercel
+
+# misc
+node_modules/
+.DS_Store
+Thumbs.db
