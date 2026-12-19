@@ -16,6 +16,10 @@ Built for the Fireworks Ultra-fast Buildathon (Dec 14–20, 2026) with OpenCode 
 - **Conversation strip** — a transcript of both sides; the last ~8 turns are the context sent for suggestions.
 - **Profile** — name, people you talk to, preferred style, a few facts. Stored only in your browser (localStorage).
 - **Latency meter** — an honest readout of the time from trigger to the first suggestion on screen.
+- **Speed comparison toggle** — "Compare speeds" runs the same request on the Ultra-fast router and on a standard model (Kimi K3.1 Pro by default) side by side and shows both latencies, for the demo.
+- **Hold the floor** — while you're typing, one tap on "Hold the floor" speaks "One second, I'm answering." so others wait.
+- **Voice choice** — pick any voice your browser offers in Profile & settings, with a Test voice button.
+- **Phone-friendly** — single-column layout, compact header, horizontally scrolling quick phrases, two-row say bar.
 
 ## Principles
 
@@ -30,6 +34,7 @@ Built for the Fireworks Ultra-fast Buildathon (Dec 14–20, 2026) with OpenCode 
 - Front end: a single `index.html` — plain HTML, CSS and JavaScript. No framework, no build step, no external assets.
 - Server: one Vercel serverless function (`api/suggest.js`). The Fireworks API key stays server-side.
 - AI: Fireworks Chat Completions (OpenAI-compatible), default model `accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast` with `reasoning_effort: "none"`, low temperature, small `max_tokens`, JSON output. Reply mode streams (SSE) so suggestions appear one by one, with a plain-JSON fallback if streaming fails (`FIREWORKS_STREAM=off` disables it).
+- Latency work: the function is pinned to `pdx1` (Portland) in `vercel.json` — measured closest to Fireworks' API — and the page sends a tiny warm-up request on load and when Listen is tapped so the function is awake before it's needed.
 - Speech in/out: browser Web Speech API (recognition) and `speechSynthesis` (speaking). No accounts, no database, no analytics.
 
 ## Setup
@@ -48,6 +53,7 @@ node scripts/dev-server.mjs
 
 - `node scripts/test-fireworks.mjs` — calls the model directly in reply and expand mode and reports real response times (plain and streaming).
 - `node scripts/test-api.mjs` — tests the local API end to end: streaming reply (time to each suggestion), the plain fallback, and flags any replies that might contain invented personal facts. Run the dev server first.
+- `node scripts/test-live.mjs [url] [runs]` — measures first-suggestion latency on the deployed site (warm-up hit + N streaming runs, median).
 - `node scripts/dev-server.mjs` — serves the app and `/api/suggest` locally with the key from `.env.local`.
 - Or `npx vercel dev` for the real Vercel environment (requires a Vercel login and `vercel link`).
 
@@ -63,10 +69,12 @@ To test live captions you need a Chromium browser (Chrome or Edge) with mic perm
 
 ```
 index.html               the whole app (HTML + CSS + JS, no build step)
-api/suggest.js           serverless function: reply + expand suggestions (streaming reply)
+api/suggest.js           serverless function: reply + expand suggestions (streaming reply, warm-up)
+vercel.json              function region (pdx1, closest to Fireworks' API)
 scripts/dev-server.mjs   zero-dependency local dev server
 scripts/test-fireworks.mjs  latency test against the Fireworks API
 scripts/test-api.mjs     end-to-end API test (streaming, fallback, fact-invention check)
+scripts/test-live.mjs    first-suggestion latency measurement against a deployed site
 SPEC.md                  the product spec
 DECISIONS.md             design decisions and their reasons
 ```

@@ -38,6 +38,27 @@ A living log of the choices behind Keep Up, kept up to date as the build progres
 
 - **Reply mode must never invent specific personal facts** — the reply prompt now explicitly forbids invented times, dates, places, names, prices and plans; the "detail" option must either use a profile fact or stay general (e.g. "Let me check my plans"). Tested with "Do you wanna grab dinner tonight?" in 6 runs (3 with a profile containing "vegetarian", 3 with an empty profile): all runs clean — with a profile the detail was "I'm vegetarian, remember?", with an empty profile it was "Let me check my plans first." Never a specific time, place or plan — Dec 18.
 
+## Live latency (measured on keep-up-with-me.vercel.app)
+
+- **Before:** live first-suggestion time was ~850 ms as observed by the user; measured with `scripts/test-live.mjs`: cold hit **985 ms**, warm median **388 ms** over 5 runs, server-side model time 196–281 ms. The gap was cold-start of the serverless function (~700 ms on the first hit) — not the model.
+- **Warm-up request:** the page fires a fire-and-forget `{mode:"warmup"}` POST on load and when Listen is tapped. The server makes a tiny 8-token model call (best-effort) so both the function instance and its keep-alive connection to Fireworks are awake before a real suggestion is needed. Costs ~8 tokens per warm-up, never blocks the UI.
+- **Region measurement** (production deploys, warm streaming runs, median first-suggestion client-side / median server→model ms):
+  - `iad1` (Vercel default): 410 ms / 261 ms
+  - `sfo1`: 319 ms / 201 ms
+  - `pdx1` (Portland): **261 ms / 179 ms** ← chosen, pinned in `vercel.json`
+  - Fireworks' API resolves to AWS Global Accelerator + GCP US-West infrastructure, which matches pdx1 being fastest.
+- **Edge runtime: tried and rejected.** Converted `api/suggest.js` to the Web-API Edge style (Request → Response, `TransformStream` for the SSE relay + done event, no Buffer/Node APIs), verified streaming locally and on prod. Edge kept streaming working, but warm median was **347 ms** with a 550 ms outlier (requests ran in the `sfo1` edge PoP) — slower than Node in `pdx1` (261 ms), so per the "only if it lowers latency" condition we reverted to Node + pdx1. The dev server was returned to the Node handler adapter.
+- **After (live, Node + pdx1 + warm-up):** cold hit 657 ms (but the in-app warm-up absorbs this on page load, off the critical path), warm median **260 ms** over 7 runs (216–312 ms). ~3x better than the reported 850 ms on the critical path.
+- **Deployment gotcha:** `keep-up-with-me.vercel.app` is owned by the Vercel project named `keep-up`, not `keep-up-with-me` (which holds `-three`). Linked the repo to `keep-up` so deploys actually reach the live URL.
+
+## Day 2 features
+
+- **Speed comparison toggle** — Kimi K3.1 Pro (`accounts/fireworks/models/kimi-k3p1-pro`) chosen as the standard model: measured 1.3–2.2 s for a reply vs ~0.3–0.6 s for Ultra-fast, and it followed the no-invented-facts rule in testing ("Let me check my plans"). The toggle runs the same request with `variant:"compare"` alongside the normal streaming request (separate AbortController, aborted on the next trigger) and shows its latency and suggestions in a subdued panel under the replies. Found and fixed a bug during testing: `fetchSuggestions` was dropping the `variant` field so the compare request hit the Ultra-fast model — verified fixed (compare now shows ~1.35 s vs ~0.59 s).
+- **Hold the floor** — a "Hold the floor" button in the sticky say bar speaks "One second, I'm answering." on one tap. It highlights while the user is typing in the expand or say inputs (focus/input events), so it's visible at the moment it's needed. Spoken text is added to the transcript like any spoken turn.
+- **Voice choice** — Profile & settings now has a voice dropdown populated from `speechSynthesis.getVoices()` (English first, "Browser default" always available; repopulates on `voiceschanged`) plus a "Test voice" button that speaks a sample with the currently selected voice before saving. Stored as `voiceURI` in localStorage; falls back to the browser default if the saved voice disappears.
+- **Phone layout (390×844, tested with headless Chrome via DevTools Protocol with true mobile emulation)** — found and fixed: horizontal page overflow from grid/flex children without `min-width: 0`; quick-phrase chips not wrapping and `+ Add` overlapping them; header growing to three rows. Fixes: grid columns use `minmax(0, …)`; compare toggle moved into the replies card head; header brand tagline and "& settings" hidden on phones so the top bar fits on one row; quick phrases become a single horizontally scrolling strip; say bar becomes a two-row grid (input full width, Speak + Hold side by side); cards/layout padding reduced; transcript shorter; dialogs scroll within the viewport. Verified `scrollWidth === innerWidth === 390`, zero JS errors, dialog fits (350 px wide), 25 voices listed in headless Chrome.
+- **Note on CLI screenshots:** Chrome's `--screenshot` with `--window-size=390,844` clamps the layout viewport to the OS minimum window width (~500 px) and crops the image, which looks like overflow but isn't. Real mobile emulation needs `Emulation.setDeviceMetricsOverride` over the DevTools Protocol.
+
 ## Privacy
 
 - **On-device speech recognition when available (`processLocally` on recent Chrome), with a clear notice when the browser's speech service is used instead** — spec requirement; the notice states honestly where audio goes; no audio is ever recorded or stored by Keep Up — Dec 18.

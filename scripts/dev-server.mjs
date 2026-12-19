@@ -34,6 +34,7 @@ const server = http.createServer(async (req, res) => {
         size += chunk.length;
         if (size > 16384) {
           res.statusCode = 413;
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
           res.end(JSON.stringify({ error: "Request is too large." }));
           return;
         }

@@ -218,6 +218,41 @@ module.exports = async function handler(req, res) {
     });
   }
 
+  if (body.mode === "warmup") {
+    // Wakes this function instance and warms the keep-alive connection to
+    // the model before a real suggestion is needed. Fire-and-forget from
+    // the client; the reply content is irrelevant.
+    const t = Date.now();
+    const warmKey = process.env.FIREWORKS_API_KEY;
+    if (warmKey) {
+      try {
+        await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${warmKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: process.env.FIREWORKS_MODEL || DEFAULT_MODEL,
+            messages: [{ role: "user", content: "Reply with the single word: OK" }],
+            temperature: 0,
+            max_tokens: 8,
+            reasoning_effort: "none",
+            stream: false,
+          }),
+          signal: AbortSignal.timeout(6000),
+        });
+      } catch {
+        // warming is best-effort
+      }
+    }
+    return send(res, 200, {
+      ok: true,
+      ms: Date.now() - t,
+      region: process.env.VERCEL_REGION || "local"
+    });
+  }
+
   const mode = body.mode === "expand" ? "expand" : body.mode === "reply" ? "reply" : null;
   if (!mode) {
     return send(res, 400, { error: 'mode must be "reply" or "expand".' });
@@ -303,7 +338,11 @@ module.exports = async function handler(req, res) {
       }
       res.write(
         "data: " +
-          JSON.stringify({ keepup_done: true, ms: Date.now() - streamStarted }) +
+          JSON.stringify({
+            keepup_done: true,
+            ms: Date.now() - streamStarted,
+            region: process.env.VERCEL_REGION || "local"
+          }) +
           "\n\n"
       );
     } catch {
@@ -370,5 +409,6 @@ module.exports = async function handler(req, res) {
     suggestions,
     ms: Date.now() - started,
     mode,
+    region: process.env.VERCEL_REGION || "local"
   });
 };
