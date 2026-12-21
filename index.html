@@ -244,6 +244,7 @@
   .compare-label { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; color: var(--muted); }
   .compare-ms { font-weight: 700; font-size: 1.05rem; color: var(--bad); font-variant-numeric: tabular-nums; }
   .compare-ms.fast { color: var(--good); }
+  .ultra-head { margin: 0 0 10px; }
   .compare-list { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; }
   .compare-list span {
     padding: 6px 12px; border-radius: 999px;
@@ -410,6 +411,10 @@
         <button class="link" id="refreshReplies" type="button">Try again</button>
       </div>
       <p class="hint">Tap one, or press 1–4. Nothing is spoken until you choose to speak.</p>
+      <div class="compare-head ultra-head" id="ultraHead" hidden>
+        <span class="compare-label">Ultra-fast</span>
+        <span class="compare-ms" id="ultraMs">waiting…</span>
+      </div>
       <div class="reply-grid" id="replyGrid" role="group" aria-label="Reply suggestions"></div>
       <p class="status" id="replyStatus" role="status"></p>
       <div class="compare" id="comparePanel" hidden>
@@ -577,6 +582,8 @@
   const comparePanel = $("comparePanel");
   const compareMs = $("compareMs");
   const compareList = $("compareList");
+  const ultraHead = $("ultraHead");
+  const ultraMs = $("ultraMs");
 
   function announce(text) {
     srAnnounce.textContent = "";
@@ -824,6 +831,7 @@
     if (compareAbort) compareAbort.abort();
     let compareAc = null;
     if (state.settings.compare) {
+      setUltraMs(null);
       compareAc = new AbortController();
       compareAbort = compareAc;
       runComparison(turns, compareAc.signal);
@@ -839,6 +847,7 @@
       if (firstMs === null) {
         firstMs = performance.now() - t0;
         setLatency("Reply", firstMs, 0);
+        if (state.settings.compare) setUltraMs(firstMs);
         replyStatus.textContent = "";
         announce("Replies arriving. Press 1 to " + list.length + " to choose.");
       }
@@ -856,6 +865,7 @@
       if (firstMs === null) {
         firstMs = performance.now() - t0;
         setLatency("Reply", firstMs, data.ms || 0);
+        if (state.settings.compare) setUltraMs(firstMs);
         announce("Replies ready. Press 1 to " + state.replies.length + " to choose.");
       } else {
         latencyEl.title =
@@ -875,6 +885,7 @@
         replyStatus.textContent = "";
         if (firstMs === null) firstMs = performance.now() - t0;
         setLatency("Reply", firstMs, data.ms || 0);
+        if (state.settings.compare) setUltraMs(firstMs);
         announce("Replies ready. Press 1 to " + state.replies.length + " to choose.");
       } catch (err2) {
         if (err2.name === "AbortError") return;
@@ -895,6 +906,19 @@
   function updateCompareUI() {
     compareBtn.setAttribute("aria-pressed", String(state.settings.compare));
     comparePanel.hidden = !state.settings.compare;
+    ultraHead.hidden = !state.settings.compare;
+  }
+
+  function setUltraMs(ms) {
+    if (ms === null) {
+      ultraMs.textContent = "waiting…";
+      ultraMs.classList.remove("fast");
+      ultraMs.title = "";
+      return;
+    }
+    ultraMs.textContent = Math.round(ms) + " ms";
+    ultraMs.classList.toggle("fast", ms < 500);
+    ultraMs.title = "Time from trigger to the first Ultra-fast suggestion on screen.";
   }
 
   compareBtn.addEventListener("click", () => {

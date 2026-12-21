@@ -29,6 +29,14 @@ Built for the Fireworks Ultra-fast Buildathon (Dec 14–20, 2026) with OpenCode 
 - Private — no audio recorded or stored; only the text needed for suggestions is sent to the model; a visible listening light whenever the mic is on.
 - Accessible first — large tap targets (56 px+), keyboard friendly, high contrast light/dark, visible focus, reduced motion respected.
 
+## How it was built
+
+Built with **OpenCode on Fireworks Nexus (Nexus Auto)** for the Fireworks Ultra-fast Buildathon, from `SPEC.md` through a test-first speed check (a tiny script measuring reply and expand modes before the app existed), the Day 1 core, and Day 2 polish.
+
+The speed work was measured, not guessed: the live site was showing ~850 ms to the first reply, mostly serverless cold start. A tiny warm-up request on page load and on Listen tap wakes the function and its connection to Fireworks before it's needed, and the function was pinned to the Oregon region (`pdx1`) after measuring it against `iad1`, `sfo1` and the Edge runtime — taking the live warm median from ~410 ms to **~260 ms** to first suggestion. (The Edge runtime kept streaming working but measured slower, so it was reverted; see `DECISIONS.md`.)
+
+The **Compare speeds** toggle runs the same request on the Ultra-fast router and on a standard model (Kimi K3.1 Pro) side by side — both labelled with their own time, e.g. "ULTRA-FAST 352 ms" vs "STANDARD MODEL 1292 ms" — so the demo shows why Ultra-fast matters.
+
 ## Tech
 
 - Front end: a single `index.html` — plain HTML, CSS and JavaScript. No framework, no build step, no external assets.
